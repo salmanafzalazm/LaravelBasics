@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
 <body>
+    <a href="{{ url('/') }}" class="btn btn-secondary home-link">&larr; Home</a>
+
     <div class="container">
         <header class="site-header">
             <h1><a href="{{ route('tasks.index') }}">Task Manager</a></h1>
