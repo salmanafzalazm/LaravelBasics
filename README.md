@@ -38,8 +38,10 @@ This project demonstrates:
 
 ## 4. Project Setup
 
-This project already existed as a fresh Laravel install. The commands below
-are what created/would create a project like this from scratch:
+### 4.1 How to Create a New Project
+
+The commands below are what created/would create a project like this from
+scratch:
 
 ```bash
 composer create-project laravel/laravel Laravel-Basics-Demo-Project
@@ -50,6 +52,30 @@ php artisan serve
 Since this app runs on [Laravel Herd](https://herd.laravel.com/), it is served
 automatically at a `.test` domain based on the folder name — no need to run
 `php artisan serve` manually.
+
+### 4.2 How to Run the Existing Project
+
+This project already exists as a cloned/downloaded Laravel install. To get it
+running locally:
+
+```bash
+cd LaravelBasicsSalman
+composer install
+cp .env.example .env
+php artisan key:generate
+```
+
+Then set up the database (see [MySQL Setup](#5-mysql-setup) and
+[Environment Configuration](#6-environment-configuration) below) and run:
+
+```bash
+php artisan migrate
+```
+
+Since this app runs on [Laravel Herd](https://herd.laravel.com/), it is served
+automatically at a `.test` domain based on the folder name — no need to run
+`php artisan serve` manually. If not using Herd/Valet, run `php artisan serve`
+instead.
 
 ## 5. MySQL Setup
 
