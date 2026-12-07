@@ -299,3 +299,4 @@ Ideas to extend this project once the basics feel solid:
 - Add relationships (e.g. tasks belonging to a user or project)
 - Convert it into an API (using API Resources)
 - Add automated tests (Pest)
+
