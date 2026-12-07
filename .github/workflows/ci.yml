@@ -30,3 +30,16 @@ jobs:
       - uses: actions/checkout@v4
 
       - run: docker build -t laravel-app .
+
+  deploy:
+    needs: docker-build
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write .env from secret
+        run: printf '%s' "$ENV_FILE" > .env
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+
+      - run: docker compose -p laravel-deploy up -d --build
