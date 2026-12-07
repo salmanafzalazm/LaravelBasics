@@ -1,45 +1,63 @@
+# Name shown in the GitHub "Actions" tab.
 name: CI
 
+# When to run: when a pull request targeting main is closed.
 on:
   pull_request:
     types: [closed]
     branches: [main]
 
 jobs:
+  # Job 1: run the test suite on a GitHub-hosted Linux machine.
   tests:
+    # "closed" also fires for abandoned PRs, so only continue if it was merged.
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
+      # Download the repo's code onto the machine.
       - uses: actions/checkout@v4
 
+      # Install PHP 8.4 with the extensions the tests need (SQLite in memory).
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: pdo_sqlite, mbstring
 
+      # Install PHP dependencies; --no-interaction means never ask questions.
       - run: composer install --no-interaction --prefer-dist
 
+      # Create a throwaway .env and a fresh app key for the test run.
       - run: cp .env.example .env && php artisan key:generate
 
+      # Run the Pest tests with short output. A failing test fails the job.
       - run: php artisan test --compact
 
+  # Job 2: check the Docker image still builds.
   docker-build:
+    # Only runs after "tests" succeeds (skipped if tests are skipped or fail).
     needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      # Build the image from the Dockerfile; -t names it laravel-app.
       - run: docker build -t laravel-app .
 
+  # Job 3: deploy to your own Mac.
   deploy:
+    # Only runs after the image builds successfully.
     needs: docker-build
+    # Runs on your self-hosted runner (your Mac), not on GitHub's servers.
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
 
+      # .env is not in the repo, so recreate it from the encrypted GitHub secret.
       - name: Write .env from secret
         run: printf '%s' "$ENV_FILE" > .env
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
 
+      # Build and start the app + MySQL in the background (-d).
+      # -p keeps these containers separate from your local docker compose run.
       - run: docker compose -p laravel-deploy up -d --build
