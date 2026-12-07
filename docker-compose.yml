@@ -1,36 +1,54 @@
+# The list of containers Compose starts together.
 services:
+  # The Laravel application.
   app:
+    # Build the image from the Dockerfile in this folder.
     build: .
+    # Name given to the built image.
     image: laravel-app
     ports:
+      # "your Mac port : container port" - open http://localhost:8000.
       - "8000:8000"
+    # Load values like APP_KEY from the .env file as environment variables.
     env_file: .env
+    # These override the .env values so the app uses the MySQL container
+    # below instead of your local Herd database.
     environment:
       DB_CONNECTION: mysql
+      # "mysql" is the service name below; Compose uses it as the hostname.
       DB_HOST: mysql
       DB_PORT: 3306
       DB_DATABASE: laravel
       DB_USERNAME: laravel
       DB_PASSWORD: secret
+    # Do not start the app until MySQL reports healthy.
     depends_on:
       mysql:
         condition: service_healthy
+    # Replaces the Dockerfile CMD: create/update tables first (--force skips
+    # the production confirmation prompt), then start the web server.
     command: sh -c "php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=8000"
 
+  # The database.
   mysql:
+    # Official MySQL image, no build needed.
     image: mysql:8.4
+    # On first start MySQL creates this database and user (they match the app's DB_* values).
     environment:
       MYSQL_DATABASE: laravel
       MYSQL_USER: laravel
       MYSQL_PASSWORD: secret
       MYSQL_ROOT_PASSWORD: secret
+    # Keep the database files in a named volume so data survives restarts.
     volumes:
       - mysql-data:/var/lib/mysql
+    # Used by depends_on above: ping MySQL every 5s, up to 20 tries.
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-psecret"]
       interval: 5s
       timeout: 5s
       retries: 20
 
+# Declares the named volume used by mysql above.
 volumes:
   mysql-data:
