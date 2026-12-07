@@ -1,11 +1,22 @@
 <?php
 
+use App\Http\Controllers\CarController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TestModelController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Route::get('/test', [TestModelController::class,'index'])->name('test.index');
+Route::resource('test', TestModelController::class);
+
+// Route::post('/stor-test', [TestModelController::class,'store'])->name('test.store') ;
+
+// Route::get('/cars', [CarController::class,'index'])->name('car.store') ;
+
+Route::resource('cars', CarController::class);
 
 /*
  * Route::resource() is a shortcut that creates 7 routes for the TaskController
