@@ -1,19 +1,21 @@
 # Name shown in the GitHub "Actions" tab.
 name: CI
 
-# When to run: when a pull request targeting main is closed.
+# When to run: whenever a pull request targeting main is opened or updated
+# (checks), and when it is closed (deploy, only if merged).
 on:
   pull_request:
-    types: [closed]
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
 
 jobs:
-  # Jobs 1-3 run in parallel. "closed" also fires for abandoned PRs, so each
-  # only continues if the PR was merged.
+  # Jobs 1-3 run in parallel on every PR update, so they can be required before
+  # merging. They run once more on merge, but are skipped when a PR is closed
+  # without merging.
 
   # Lint: fails if any file does not match Laravel Pint's code style.
   lint:
-    if: github.event.pull_request.merged == true
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,7 +29,7 @@ jobs:
 
   # Unit tests (tests/Unit).
   unit-tests:
-    if: github.event.pull_request.merged == true
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,7 +43,7 @@ jobs:
 
   # Integration tests (tests/Feature: routes, controllers, database).
   integration-tests:
-    if: github.event.pull_request.merged == true
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -55,8 +57,10 @@ jobs:
 
   # Job 2: check the Docker image still builds.
   docker-build:
-    # Only runs after lint and all tests succeed.
+    # Only runs after lint and all tests succeed, and only once the PR is merged
+    # (so open PRs never push images or deploy).
     needs: [lint, unit-tests, integration-tests]
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
