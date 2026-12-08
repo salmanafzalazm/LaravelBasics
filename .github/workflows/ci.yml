@@ -47,11 +47,11 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       # Build the image from the Dockerfile and push it to the private repo,
-      # tagged with the commit SHA and "latest".
+      # tagged with the run number (build-1, build-2, ...) and "latest".
       - run: |
           IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/laravel-app
-          docker build -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
-          docker push $IMAGE:${{ github.sha }}
+          docker build -t $IMAGE:build-${{ github.run_number }} -t $IMAGE:latest .
+          docker push $IMAGE:build-${{ github.run_number }}
           docker push $IMAGE:latest
 
   # Job 3: deploy to your own Mac.
