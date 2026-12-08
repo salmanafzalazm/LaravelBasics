@@ -1,41 +1,66 @@
 # Name shown in the GitHub "Actions" tab.
 name: CI
 
-# When to run: when a pull request targeting main is closed.
+# When to run: whenever a pull request targeting main is opened or updated
+# (checks), and when it is closed (deploy, only if merged).
 on:
   pull_request:
-    types: [closed]
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
 
 jobs:
-  # Job 1: run the test suite on a GitHub-hosted Linux machine.
-  tests:
-    # "closed" also fires for abandoned PRs, so only continue if it was merged.
-    if: github.event.pull_request.merged == true
+  # Jobs 1-3 run in parallel on every PR update, so they can be required before
+  # merging. They run once more on merge, but are skipped when a PR is closed
+  # without merging.
+
+  # Lint: fails if any file does not match Laravel Pint's code style.
+  lint:
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
-      # Download the repo's code onto the machine.
       - uses: actions/checkout@v7
-
-      # Install PHP 8.4 with the extensions the tests need (SQLite in memory).
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: pdo_sqlite, mbstring
-
-      # Install PHP dependencies; --no-interaction means never ask questions.
       - run: composer install --no-interaction --prefer-dist
-
-      # Create a throwaway .env and a fresh app key for the test run.
       - run: cp .env.example .env && php artisan key:generate
+      - run: vendor/bin/pint --test
 
-      # Run the Pest tests with short output. A failing test fails the job.
-      - run: php artisan test --compact
+  # Unit tests (tests/Unit).
+  unit-tests:
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, mbstring
+      - run: composer install --no-interaction --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test --compact --testsuite=Unit
+
+  # Integration tests (tests/Feature: routes, controllers, database).
+  integration-tests:
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, mbstring
+      - run: composer install --no-interaction --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test --compact --testsuite=Feature
 
   # Job 2: check the Docker image still builds.
   docker-build:
-    # Only runs after "tests" succeeds (skipped if tests are skipped or fail).
-    needs: tests
+    # Only runs after lint and all tests succeed, and only once the PR is merged
+    # (so open PRs never push images or deploy).
+    needs: [lint, unit-tests, integration-tests]
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -69,13 +94,14 @@ jobs:
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
 
-      # Build and start the app + MySQL in the background (-d).
+      # Build and start the app + MySQL in the background (-d). --wait makes this
+      # step fail unless the containers become healthy.
       # -p keeps these containers separate from your local docker compose run.
-      - run: docker compose -p laravel-deploy up -d --build
+      - run: docker compose -p laravel-deploy up -d --build --wait
 
   # Job 4: post the result of every step to Slack (#m4-cicd-salman).
   notify:
-    needs: [tests, docker-build, deploy]
+    needs: [lint, unit-tests, integration-tests, docker-build, deploy]
     # always() = run even when an earlier job failed; still skip abandoned PRs.
     if: always() && github.event.pull_request.merged == true
     runs-on: ubuntu-latest
@@ -94,7 +120,9 @@ jobs:
                     *${{ needs.deploy.result == 'success' && '✅ Build deployed' || '❌ Build failed' }}* — ${{ github.repository }}
                     *PR:* <${{ github.event.pull_request.html_url }}|#${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}>
                     *By:* ${{ github.actor }}
-                    *Tests:* ${{ needs.tests.result }}
+                    *Lint:* ${{ needs.lint.result }}
+                    *Unit tests:* ${{ needs.unit-tests.result }}
+                    *Integration tests:* ${{ needs.integration-tests.result }}
                     *Docker build:* ${{ needs.docker-build.result }}
                     *Deploy:* ${{ needs.deploy.result }}
                     <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>

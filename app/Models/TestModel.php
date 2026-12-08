@@ -7,6 +7,5 @@ use Illuminate\Database\Eloquent\Model;
 class TestModel extends Model
 {
     //
-      protected $fillable = ['name', 'phone_number', 'email'];
-
+    protected $fillable = ['name', 'phone_number', 'email'];
 }

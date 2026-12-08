@@ -25,9 +25,7 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
-    # Replaces the Dockerfile CMD: create/update tables first (--force skips
-    # the production confirmation prompt), then start the web server.
-    command: sh -c "php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=8000"
+    # Migrations, route:clear and the health check now live in the Dockerfile.
 
   # The database.
   mysql:
