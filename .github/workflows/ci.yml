@@ -40,8 +40,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Build the image from the Dockerfile; -t names it laravel-app.
-      - run: docker build -t laravel-app .
+      # Log in to Docker Hub with a token (not your password).
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Build the image from the Dockerfile and push it to the private repo,
+      # tagged with the commit SHA and "latest".
+      - run: |
+          IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/laravel-app
+          docker build -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
+          docker push $IMAGE:${{ github.sha }}
+          docker push $IMAGE:latest
 
   # Job 3: deploy to your own Mac.
   deploy:
