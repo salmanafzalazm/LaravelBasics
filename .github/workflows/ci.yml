@@ -61,3 +61,29 @@ jobs:
       # Build and start the app + MySQL in the background (-d).
       # -p keeps these containers separate from your local docker compose run.
       - run: docker compose -p laravel-deploy up -d --build
+
+  # Job 4: post the result of every step to Slack (#m4-cicd-salman).
+  notify:
+    needs: [tests, docker-build, deploy]
+    # always() = run even when an earlier job failed; still skip abandoned PRs.
+    if: always() && github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: slackapi/slack-github-action@v2
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            text: "${{ needs.deploy.result == 'success' && '✅ Deploy succeeded' || '❌ Deploy did not succeed' }} — ${{ github.repository }} (PR #${{ github.event.pull_request.number }}: ${{ github.event.pull_request.title }})"
+            blocks:
+              - type: section
+                text:
+                  type: mrkdwn
+                  text: |
+                    *${{ needs.deploy.result == 'success' && '✅ Build deployed' || '❌ Build failed' }}* — ${{ github.repository }}
+                    *PR:* <${{ github.event.pull_request.html_url }}|#${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}>
+                    *By:* ${{ github.actor }}
+                    *Tests:* ${{ needs.tests.result }}
+                    *Docker build:* ${{ needs.docker-build.result }}
+                    *Deploy:* ${{ needs.deploy.result }}
+                    <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>
