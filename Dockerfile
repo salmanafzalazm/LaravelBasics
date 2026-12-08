@@ -48,7 +48,14 @@ RUN composer dump-autoload --optimize \
 
 # Document that the app listens on port 8000 (the port mapping is in docker-compose.yml).
 EXPOSE 8000
-# Command that runs when the container starts. --host=0.0.0.0 makes the
-# app reachable from outside the container.
+# Docker marks the container "healthy" once Laravel's built-in /up route
+# answers. php-cli has no curl, so PHP makes the request itself.
+# start-period gives migrations time to finish before failures count.
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
+    CMD php -r 'exit(@file_get_contents("http://127.0.0.1:8000/up") === false ? 1 : 0);'
+
+# Command that runs when the container starts: clear any cached routes, create/update
+# the tables (--force skips the production prompt), then start the web server.
+# --host=0.0.0.0 makes the app reachable from outside the container.
 # shortcut: artisan serve is single-process, swap for nginx + php-fpm for real traffic
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+CMD ["sh", "-c", "php artisan route:clear && php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=8000"]

@@ -26,7 +26,7 @@ return new class extends Migration
     public function down(): void
     {
 
-    // drop the table  // artisan rollback command 
+        // drop the table  // artisan rollback command
         Schema::dropIfExists('cars');
     }
 };

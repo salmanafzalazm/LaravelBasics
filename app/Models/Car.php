@@ -8,5 +8,5 @@ class Car extends Model
 {
     //
 
-      protected $fillable = ['name', 'color', 'model'];
+    protected $fillable = ['name', 'color', 'model'];
 }

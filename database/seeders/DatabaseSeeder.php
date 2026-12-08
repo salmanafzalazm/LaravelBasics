@@ -26,9 +26,7 @@ class DatabaseSeeder extends Seeder
     //     ]);
     // }
 
-
-
-     public function run(): void
+    public function run(): void
     {
         DB::table('users')->insert([
             'name' => Str::random(10),

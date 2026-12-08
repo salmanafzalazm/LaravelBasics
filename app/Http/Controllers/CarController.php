@@ -14,7 +14,8 @@ class CarController extends Controller
     {
         //
         $cars = 'salman';
-             return view('cars.index', ['name'=> $cars]);
+
+        return view('cars.index', ['name' => $cars]);
     }
 
     /**

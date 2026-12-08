@@ -8,25 +8,23 @@ use Illuminate\Http\Request;
 class TestModelController extends Controller
 {
     //
-    public function index(){
-        return view("test");
+    public function index()
+    {
+        return view('test');
     }
 
-public function store(Request $request){
-   // dd($request->all());
+    public function store(Request $request)
+    {
+        // dd($request->all());
 
-   $car = new Car();
-   $car->name = $request->input('name');
-   $car->color = $request->input('color');
-   $car->model = $request->input('model');
-   $car->save();
+        $car = new Car;
+        $car->name = $request->input('name');
+        $car->color = $request->input('color');
+        $car->model = $request->input('model');
+        $car->save();
 
-   return redirect()->route('test.index');
-}
+        return redirect()->route('test.index');
+    }
 
-public function show($id){
-
-
-}
-
+    public function show($id) {}
 }
