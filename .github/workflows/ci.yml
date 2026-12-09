@@ -55,25 +55,29 @@ jobs:
       - run: cp .env.example .env && php artisan key:generate
       - run: php artisan test --compact --testsuite=Feature
 
-  # Job 2: check the Docker image still builds.
+  # Job 2: check the Docker image builds (every PR); push it only once merged.
   docker-build:
-    # Only runs after lint and all tests succeed, and only once the PR is merged
-    # (so open PRs never push images or deploy).
     needs: [lint, unit-tests, integration-tests]
-    if: github.event.pull_request.merged == true
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      # Log in to Docker Hub with a token (not your password).
-      - uses: docker/login-action@v3
+      # Log in to Docker Hub with a token (not your password). Merged only.
+      - if: github.event.pull_request.merged == true
+        uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # Build the image from the Dockerfile and push it to the private repo,
-      # tagged with the run number (build-1, build-2, ...) and "latest".
-      - run: |
+      # On open PRs: build only, to prove the Dockerfile works.
+      - if: github.event.pull_request.merged != true
+        run: docker build -t laravel-app:pr-check .
+
+      # On merge: build and push to the private repo, tagged with the run
+      # number (build-1, build-2, ...) and "latest".
+      - if: github.event.pull_request.merged == true
+        run: |
           IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/laravel-app
           docker build -t $IMAGE:build-${{ github.run_number }} -t $IMAGE:latest .
           docker push $IMAGE:build-${{ github.run_number }}
@@ -81,8 +85,9 @@ jobs:
 
   # Job 3: deploy to your own Mac.
   deploy:
-    # Only runs after the image builds successfully.
+    # Only runs after the image builds successfully, and only once merged.
     needs: docker-build
+    if: github.event.pull_request.merged == true
     # Runs on your self-hosted runner (your Mac), not on GitHub's servers.
     runs-on: self-hosted
     steps:
