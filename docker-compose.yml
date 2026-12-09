@@ -7,8 +7,9 @@ services:
     # Name given to the built image.
     image: laravel-app
     ports:
-      # "your Mac port : container port" - open http://localhost:8000.
-      - "8000:8000"
+      # "your Mac port : container port". Host port comes from APP_PORT in .env
+      # (default 8000), so a local copy can use 8001 beside the deployed one.
+      - "${APP_PORT:-8000}:8000"
     # Load values like APP_KEY from the .env file as environment variables.
     env_file: .env
     # These override the .env values so the app uses the MySQL container
