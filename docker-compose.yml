@@ -18,9 +18,9 @@ services:
       # "mysql" is the service name below; Compose uses it as the hostname.
       DB_HOST: mysql
       DB_PORT: 3306
-      DB_DATABASE: laravel
-      DB_USERNAME: laravel
-      DB_PASSWORD: secret
+      DB_DATABASE: ${DOCKER_DB_DATABASE:?set in .env}
+      DB_USERNAME: ${DOCKER_DB_USERNAME:?set in .env}
+      DB_PASSWORD: ${DOCKER_DB_PASSWORD:?set in .env}
     # Do not start the app until MySQL reports healthy.
     depends_on:
       mysql:
@@ -32,17 +32,18 @@ services:
     # Official MySQL image, no build needed.
     image: mysql:8.4
     # On first start MySQL creates this database and user (they match the app's DB_* values).
+    # Values come from .env (gitignored), never hard-coded here.
     environment:
-      MYSQL_DATABASE: laravel
-      MYSQL_USER: laravel
-      MYSQL_PASSWORD: secret
-      MYSQL_ROOT_PASSWORD: secret
+      MYSQL_DATABASE: ${DOCKER_DB_DATABASE:?set in .env}
+      MYSQL_USER: ${DOCKER_DB_USERNAME:?set in .env}
+      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:?set in .env}
+      MYSQL_ROOT_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:?set in .env}
     # Keep the database files in a named volume so data survives restarts.
     volumes:
       - mysql-data:/var/lib/mysql
     # Used by depends_on above: ping MySQL every 5s, up to 20 tries.
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-psecret"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s
       timeout: 5s
       retries: 20
